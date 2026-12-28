@@ -67,6 +67,18 @@ await kudu.Command.ExecuteAsync("bash /home/site/wwwroot/migrate.sh");
 
 The `ExecuteBashScriptAsync` convenience method (shown above) bakes both halves of this pattern into a single call.
 
+An upload that Kudu refuses throws `ApiClientException` (from `Tamp.Http`) with Kudu's answer in `ResponseBody`: 401 or 403 for credentials, 409 when the file cannot be written, 412 when the file exists and you passed `overwrite: false`. `ExecuteBashScriptAsync` throws the same exception and does not run the script.
+
+## Zip-deploy
+
+```csharp
+var result = await kudu.Deployment.ZipDeployAsync("artifacts/app.zip", async: true);
+if (!result.IsSuccess)
+    throw new InvalidOperationException($"Deployment {result.Status}: {result.LogText}");
+```
+
+With `async: true` the call polls Kudu until the deployment ends and returns `Success` or `Failed`, or until `timeout` (default 10 minutes) runs out. If you read deployment records yourself (`GetStatusAsync`, `ListAsync`), compare `DeploymentEntry.DeployStatus`: Kudu's numbers are 0 Pending, 1 Building, 2 Deploying, 3 Failed, 4 Success, and only the last two are final.
+
 ## Why server-side shell-tokenization is the wrong call
 
 Kudu does NOT shell-tokenize the supplied `command` string. Inline strings work for trivial cases (`ls /home`, `cat /home/site/wwwroot/web.config`) but break on:

@@ -39,7 +39,8 @@ public sealed class CommandClient
     /// <summary>
     /// Upload a bash script via vfs and execute it immediately via <c>/api/command</c>.
     /// The recommended pattern for non-trivial scripts — caller passes the script body,
-    /// the helper handles the upload + invocation in one call.
+    /// the helper handles the upload + invocation in one call. When the upload fails, the
+    /// upload's <see cref="Tamp.Http.ApiException"/> is thrown and nothing is executed.
     /// </summary>
     /// <param name="scriptName">Filename (e.g. <c>migrate.sh</c>). Will live at <c>site/wwwroot/&lt;scriptName&gt;</c>.</param>
     /// <param name="scriptBody">Script content. Should start with a shebang (<c>#!/usr/bin/env bash</c>).</param>

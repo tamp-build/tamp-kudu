@@ -98,7 +98,7 @@ public sealed class KuduClientTests
         Assert.Equal(HttpMethod.Put, req.Method);
         Assert.Equal("/api/vfs/site/wwwroot/x.sh", req.RequestUri!.AbsolutePath);
         Assert.True(req.Headers.TryGetValues("If-Match", out var v));
-        Assert.Equal("\"*\"", v.Single());
+        Assert.Equal("*", v.Single());   // the bytes on the wire: VfsWireTests
     }
 
     [Fact]
@@ -119,7 +119,8 @@ public sealed class KuduClientTests
         await k.Vfs.DeleteAsync("site/wwwroot/x.sh");
         var req = Assert.Single(spy.Requests);
         Assert.Equal(HttpMethod.Delete, req.Method);
-        Assert.True(req.Headers.TryGetValues("If-Match", out _));
+        Assert.True(req.Headers.TryGetValues("If-Match", out var v));
+        Assert.Equal("*", v.Single());
     }
 
     [Fact]
