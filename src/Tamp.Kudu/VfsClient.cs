@@ -36,7 +36,7 @@ public sealed class VfsClient
         var req = new HttpRequestMessage(HttpMethod.Put, url) { Content = new ByteArrayContent(content) };
         if (overwrite) req.Headers.IfMatch.Add(EntityTagHeaderValue.Any);
         using var resp = await _root.SendRawAsync_(req, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
-        await _root.ThrowIfFailedAsync_(resp, HttpMethod.Put, url, ct).ConfigureAwait(false);
+        await _root.ThrowIfRawFailedAsync(resp, HttpMethod.Put, url, ct).ConfigureAwait(false);
         return url;
     }
 

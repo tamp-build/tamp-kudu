@@ -7,7 +7,7 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-28 - async zip-deploy, VFS overwrite and VFS delete work against real Kudu
+## [0.4.0] - 2026-12-28 - async zip-deploy status, VFS upload failures and `If-Match`, as Kudu's source has them
 
 Each fix below follows Kudu's published source. None has been run against a live App Service site.
 

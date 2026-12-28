@@ -84,7 +84,7 @@ public sealed class KuduClient : TampApiClient
     /// Raw requests do not throw on 4xx/5xx. This throws for them what <see cref="TampApiClient"/> throws
     /// for its JSON calls, with the (possibly truncated) response body.
     /// </summary>
-    internal async Task ThrowIfFailedAsync_(HttpResponseMessage response, HttpMethod method, Uri url, CancellationToken ct)
+    internal async Task ThrowIfRawFailedAsync(HttpResponseMessage response, HttpMethod method, Uri url, CancellationToken ct)
     {
         if (response.IsSuccessStatusCode) return;
         var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
