@@ -1,5 +1,7 @@
 using System;
+using System.Net;
 using System.Net.Http;
+using System.Text;
 using Tamp.Http;
 
 namespace Tamp.Kudu;
@@ -77,4 +79,19 @@ public sealed class KuduClient : TampApiClient
     internal Task PutJsonAsync_(string relative, object body, CancellationToken ct) => PutJsonAsync(relative, body, ct);
     internal Task DeleteAsync_(string relative, CancellationToken ct) => DeleteAsync(relative, ct);
     internal Task<HttpResponseMessage> SendRawAsync_(HttpRequestMessage req, HttpCompletionOption opt, CancellationToken ct) => SendRawAsync(req, opt, ct);
+
+    /// <summary>
+    /// Raw requests do not throw on 4xx/5xx. This throws for them what <see cref="TampApiClient"/> throws
+    /// for its JSON calls, with the (possibly truncated) response body.
+    /// </summary>
+    internal async Task ThrowIfRawFailedAsync(HttpResponseMessage response, HttpMethod method, Uri url, CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode) return;
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        var body = Encoding.UTF8.GetString(bytes, 0, Math.Min(bytes.Length, MaxCapturedErrorBodyBytes));
+        var message = $"{method.Method} {url} -> {(int)response.StatusCode} {response.ReasonPhrase}";
+        if (response.StatusCode >= HttpStatusCode.InternalServerError)
+            throw new ApiServerException(response.StatusCode, url.ToString(), method.Method, body, message);
+        throw new ApiClientException(response.StatusCode, url.ToString(), method.Method, body, message);
+    }
 }

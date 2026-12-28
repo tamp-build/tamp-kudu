@@ -22,20 +22,25 @@ public sealed class VfsClient
 
     /// <summary>
     /// Upload a file to <c>/home/&lt;path&gt;</c>. Returns the absolute URL of the upload target.
-    /// Note: Kudu requires the <c>If-Match: "*"</c> header to overwrite existing files;
-    /// the helper sets this automatically when <paramref name="overwrite"/> is true.
+    /// Note: Kudu requires an <c>If-Match: *</c> header (the bare wildcard, without quotes) to overwrite
+    /// existing files; the helper sets this automatically when <paramref name="overwrite"/> is true.
     /// </summary>
+    /// <exception cref="Tamp.Http.ApiClientException">Kudu refused the upload: 401 or 403 (credentials), 409 (the
+    /// file could not be written), 412 (the file exists and <paramref name="overwrite"/> is false).
+    /// <c>ResponseBody</c> carries Kudu's explanation.</exception>
+    /// <exception cref="Tamp.Http.ApiServerException">Kudu answered 5xx.</exception>
     public async Task<Uri> UploadAsync(string vfsPath, byte[] content, bool overwrite = true, CancellationToken ct = default)
     {
         if (content is null) throw new ArgumentNullException(nameof(content));
         var url = BuildVfsUri(vfsPath, directory: false);
         var req = new HttpRequestMessage(HttpMethod.Put, url) { Content = new ByteArrayContent(content) };
-        if (overwrite) req.Headers.TryAddWithoutValidation("If-Match", "\"*\"");
+        if (overwrite) req.Headers.IfMatch.Add(EntityTagHeaderValue.Any);
         using var resp = await _root.SendRawAsync_(req, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        await _root.ThrowIfRawFailedAsync(resp, HttpMethod.Put, url, ct).ConfigureAwait(false);
         return url;
     }
 
-    /// <summary>Upload a UTF-8 text file. Convenience over byte-array variant.</summary>
+    /// <summary>Upload a UTF-8 text file. Convenience over byte-array variant; throws in the same cases.</summary>
     public Task<Uri> UploadTextAsync(string vfsPath, string content, bool overwrite = true, CancellationToken ct = default)
         => UploadAsync(vfsPath, System.Text.Encoding.UTF8.GetBytes(content), overwrite, ct);
 
@@ -66,7 +71,7 @@ public sealed class VfsClient
     {
         var url = BuildVfsUri(vfsPath, directory: false);
         var req = new HttpRequestMessage(HttpMethod.Delete, url);
-        req.Headers.TryAddWithoutValidation("If-Match", "\"*\"");
+        req.Headers.IfMatch.Add(EntityTagHeaderValue.Any);
         using var resp = await _root.SendRawAsync_(req, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
         if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return false;
         resp.EnsureSuccessStatusCode();
