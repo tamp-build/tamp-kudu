@@ -25,6 +25,28 @@ Multi-targets net8 / net9 / net10. Depends on `Tamp.Http` for the underlying API
 
 Adopters typically use both — `KuduClient` for the SCM-side file-and-script work, `ManagementClient` for the lifecycle and Management-API-only endpoints like `configreferences/appsettings`.
 
+### Sharing one HttpClient
+
+Both clients take an optional `http:` argument, and one `HttpClient` can serve any number of them, for any mix of sites, slots and ARM:
+
+```csharp
+using var http = new HttpClient();
+using var kudu = new KuduClient(site, ApiCredential.Basic(user, password), http: http);
+using var mgmt = new ManagementClient(subId, rg, site, ApiCredential.Bearer(armToken), http: http);
+```
+
+Each client sends to its own host with its own credential, and does not modify the `HttpClient`. **This needs 0.4.1 or later.** In earlier versions the later clients' requests went to the first client's host; see the [CHANGELOG](CHANGELOG.md) for what to check and which credentials to replace.
+
+### Timeouts
+
+A request that gets no answer within `RequestTimeout` (100 s by default) throws `ApiTimeoutException`. Raise it for long scripts, large uploads and synchronous zip-deploys:
+
+```csharp
+kudu.RequestTimeout = TimeSpan.FromMinutes(10);
+```
+
+If you pass your own `HttpClient`, its `Timeout` (also 100 s by default) still applies, and the shorter one wins.
+
 ## Quick start — deploy and run a migration
 
 ```csharp
