@@ -55,7 +55,8 @@ public sealed class DeploymentClient
     /// <param name="pollInterval">Interval between polls when <paramref name="async"/> is true.
     /// Default 5 s.</param>
     /// <param name="timeout">Total wait budget. Default 10 min. Applies to the synchronous case
-    /// too — the underlying HttpClient gets this as its request timeout.</param>
+    /// too. It does not raise the limit for a single request, <see cref="Tamp.Http.TampApiClient.RequestTimeout"/> (100 s by
+    /// default) on the <see cref="KuduClient"/>: set that as well when uploading the zip, or a synchronous deployment, takes longer.</param>
     /// <param name="cancellationToken">Cooperative cancellation.</param>
     public async Task<ZipDeployResult> ZipDeployAsync(
         string zipPath,

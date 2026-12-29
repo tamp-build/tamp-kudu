@@ -7,6 +7,59 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-28 - clients that share an `HttpClient` each send to their own host
+
+### Fixed
+
+- **Clients built on one `HttpClient` sent requests to the first client's host, with their own credential** (#33).
+  The cause was in `Tamp.Http` (tamp-build/tamp-http#19); this version moves from `Tamp.Http` 0.1.1 to 0.3.1. Each client now
+  sends to its own host, and an `HttpClient` you pass in is no longer modified.
+
+  **You were affected if you passed the same `HttpClient` to more than one `KuduClient` or `ManagementClient`,** shared it with a
+  client from another package built on `Tamp.Http`, or passed one that already had another `BaseAddress`. A client without the
+  `http:` argument was not affected. What went wrong depends on which client was constructed first:
+
+  | First | Later | What went to the first client's host |
+  |---|---|---|
+  | `KuduClient` | `ManagementClient` | every call, with the **ARM bearer token**, to `<site>.scm.azurewebsites.net` |
+  | `ManagementClient` | `KuduClient` | `Command` and `Settings` calls, with the **publishing credentials**, to `management.azure.com` |
+  | `KuduClient` | `KuduClient` for another site or slot | `Command` and `Settings` calls, with the later site's credentials, to the first site |
+
+  `Vfs` and `Deployment` calls went to the right host in every case.
+
+  **Replace the credentials that were sent to the wrong host:**
+
+  - **Publishing credentials** of a `KuduClient` that was not the first client: reset the publish profile of that site or slot, or
+    the user-level deployment credentials if you use those. They do not expire.
+  - **ARM token** of a `ManagementClient` that was not the first client: a token from `az account get-access-token` cannot be
+    changed and stops working when it expires. If you passed a credential that lives longer, replace it.
+
+  Between a `KuduClient` and a `ManagementClient`, both hosts belong to Microsoft and the requests went over HTTPS. It is still
+  a disclosure: an ARM token can reach much more than one site, and it was sent to the SCM site of a single app, which runs
+  beside that app. If the first client was one from another package, or the `HttpClient` had a `BaseAddress` of its own, the
+  credentials went to that host instead, which may not be Microsoft's.
+
+  **If you shared an `HttpClient` between sites or slots, check the first one.** `ExecuteBashScriptAsync` uploaded the script to
+  the later site and then ran `bash` on the first, and `Settings.SetAsync` and `Settings.DeleteAsync` changed the first site. That
+  took effect wherever the first site accepted the later client's credential, which user-level deployment credentials and
+  ARM tokens can allow.
+
+  After upgrading, your code needs no change, and calls that failed for this reason start to work.
+
+### Changed
+
+What else comes with `Tamp.Http` 0.2.0 to 0.3.1:
+
+- **`RequestTimeout`** on both clients sets the limit for a request, and can be above 100 s. Before, a client that made its own
+  `HttpClient` always stopped at 100 s. The default is still 100 s.
+- **Timeouts and connection failures say more:** the URL, the time spent and the innermost cause. They are now
+  `ApiTimeoutException` and `ApiTransportException`, which derive from `TaskCanceledException` and `HttpRequestException`, so
+  existing `catch` blocks still match. A check for the exact type does not.
+- **HTTP error messages of `Command`, `Settings` and `ManagementClient` calls end with the time taken**, such as `(after 0.3 s)`, and
+  `ApiException.Elapsed` holds it. Adjust code that compares the whole message.
+- **`User-Agent`:** each request names only the client that sent it. On a shared `HttpClient` it used to name all of them. If your code read
+  `BaseAddress` or the default headers from the `HttpClient` after constructing a client, read `BaseUri` instead.
+
 ## [0.4.0] - 2026-12-28 - async zip-deploy status, VFS upload failures and `If-Match`, as Kudu's source has them
 
 Each fix below follows Kudu's published source. None has been run against a live App Service site.
